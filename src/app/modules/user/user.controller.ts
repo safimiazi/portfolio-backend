@@ -7,92 +7,9 @@ import ApiError from "../../errors/ApiError";
 import config from "../../config";
 import { createToken } from "../auth/auth.utils";
 import { sendVerificationEmail } from "../../utils/sendVerificationEmail";
-import { subscriptionModel } from "../subscription/subscription.model";
 import type { Request, Response } from "express";
 
-export const getDashboardStats = async (req: Request, res: Response) => {
-  const [userCount, verifiedUserCount, unverifiedUserCount] = await Promise.all([
-    User.countDocuments({ isDeleted: false, role: { $ne: "admin" } }),
-    User.countDocuments({ isDeleted: false, role: { $ne: "admin" }, isVerified: true }),
-    User.countDocuments({ isDeleted: false, role: { $ne: "admin" }, isVerified: false }),
-  ]);
 
-  const [recurringActiveCount, oneTimeActiveCount, totalActiveSubscriptions] = await Promise.all([
-    subscriptionModel.countDocuments({ status: 'active', isRecurring: true }),
-    subscriptionModel.countDocuments({ status: 'active', isRecurring: false }),
-    subscriptionModel.countDocuments({ status: 'active' }),
-  ]);
-
-  const [recurringReveneueAgg, oneTimeRevenueAgg] = await Promise.all([
-    subscriptionModel.aggregate([
-      { $match: { status: 'active', isRecurring: true } },
-      { $group: { _id: null, total: { $sum: "$amountPaid" } } },
-    ]),
-    subscriptionModel.aggregate([
-      { $match: { status: 'active', isRecurring: false } },
-      { $group: { _id: null, total: { $sum: "$amountPaid" } } },
-    ]),
-  ]);
-
-  const recurringRevenue = recurringReveneueAgg[0]?.total || 0;
-  const oneTimeRevenue = oneTimeRevenueAgg[0]?.total || 0;
-  const totalRevenue = recurringRevenue + oneTimeRevenue;
-
-  // ✅ New: Count subscriptions per pricing plan
-  const subscriptionsPerPlan = await subscriptionModel.aggregate([
-    {
-      $match: { status: "active" },
-    },
-    {
-      $group: {
-        _id: "$pricingPlanId",
-        count: { $sum: 1 },
-      },
-    },
-    {
-      $lookup: {
-        from: "pricings", // collection name (lowercase model)
-        localField: "_id",
-        foreignField: "_id",
-        as: "planInfo",
-      },
-    },
-    {
-      $unwind: "$planInfo",
-    },
-    {
-      $project: {
-        planId: "$_id",
-        planName: "$planInfo.name",
-        usedCase: "$planInfo.usedCase",
-        count: 1,
-        _id: 0,
-      },
-    },
-  ]);
-
-  sendResponse(res, {
-    statusCode: httpStatus.OK,
-    success: true,
-    message: "Dashboard stats fetched",
-    data: {
-      userCount,
-      verifiedUserCount,
-      unverifiedUserCount,
-      subscriptionCount: {
-        total: totalActiveSubscriptions,
-        recurring: recurringActiveCount,
-        oneTime: oneTimeActiveCount,
-      },
-      revenue: {
-        total: totalRevenue,
-        recurring: recurringRevenue,
-        oneTime: oneTimeRevenue,
-      },
-      subscriptionsPerPlan, // ✅ new field (array of objects)
-    },
-  });
-};
 
 
 const getAllUsers = catchAsync(async (req, res) => {

@@ -1,11 +1,10 @@
 import express from "express";
-import { getDashboardStats, UserControllers } from "./user.controller";
+import {  UserControllers } from "./user.controller";
 import { validateRequest } from "../../middleWear/validateRequest";
-import { addressValidationSchema, UserValidations } from "./user.validation";
+import {  UserValidations } from "./user.validation";
 import auth from "../../middleWear/auth";
 import USER_ROLE from "../../constants/userRole";
 import { upload } from "../../utils/sendFileToCloudinary";
-import { cartController } from "../cart/cart.controller";
 
 const router = express.Router();
 
@@ -17,7 +16,6 @@ router.post(
   UserControllers.createAUser
 );
 router.put('/update-profile', auth(USER_ROLE.ADMIN, USER_ROLE.USER), UserControllers.updateUserProfile);
-router.put('/update-token/:id', auth(USER_ROLE.ADMIN, USER_ROLE.USER), UserControllers.updateToken);
 router.put('/admin-update-profile/:id', auth(USER_ROLE.USER), UserControllers.adminUpdateUserProfile);
 
 router.post("/verify", UserControllers.verifyOTP);
@@ -45,33 +43,12 @@ router.patch(
 
 
 
-router.get(
-  "/get-address",
-  auth(USER_ROLE.ADMIN, USER_ROLE.USER),
-  cartController.getAddress
-);
-router.post(
-  "/post-address",
-  auth(USER_ROLE.ADMIN, USER_ROLE.USER),
-  validateRequest(addressValidationSchema),
-  cartController.postAddress
-);
 
-router.put(
-  "/update-address/:id",
-  auth(USER_ROLE.ADMIN, USER_ROLE.USER),
-  cartController.updateAddress
-);
-router.put(
-  "/delete-address/:id",
-  auth(USER_ROLE.ADMIN, USER_ROLE.USER),
-  UserControllers.deleteAddress
-);
+
 
 
 
 // admin dashboard routes:
-router.get('/dashboard', auth(USER_ROLE.ADMIN), getDashboardStats);
 router.get("/", auth(USER_ROLE.ADMIN), UserControllers.getAllUsers);
 router.get("/single/:id", auth(USER_ROLE.ADMIN), UserControllers.getSingleUser);
 router.patch(
